@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Zero-shot AIS six-digit coding with an OpenAI Responses API model.
 
-One call per case, all (up to 5) examination reports together.
+One call per case with all examination reports together. The optional
+--max5-merge flag combines reports beyond the fourth into a fifth instance.
 Separate 6-digit and 4-digit ranked lists in the same response.
 No gold labels / case IDs / hospital names are sent to the model.
 No training, no calibration, and no fabricated probabilities.
 
-Requirements: pip install -U openai pandas numpy transformers python-dotenv
+The historical SYSTEM string is preserved verbatim. Its wording 'AIS 1999'
+should be distinguished from the actual edition of the supplied codebook.
+See requirements-gpt.txt for the recorded API environment.
 API key is loaded from the project .env file.
 """
 import argparse
