@@ -10,6 +10,8 @@ IMPORTANT: This is prompt-guided hierarchy with post-hoc consistency validation,
 NOT token-by-token conditional masking or 6 separate API calls.
 
 Requires companion file gpt61_test_resume_explicit_cache.py in the same folder.
+The historical SYSTEM string is preserved verbatim; verify the AIS edition
+against the locally supplied codebook, not the phrase 'AIS 1999' alone.
 No API call is made in --dry-run / --offline-eval mode.
 """
 import argparse
