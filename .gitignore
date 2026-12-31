@@ -19,6 +19,7 @@ datasets/
 
 # Public synthetic example
 !example_input.jsonl
+!/Sample_Data.csv
 
 # Model checkpoints and outputs
 models/

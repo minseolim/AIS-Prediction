@@ -1,587 +1,68 @@
 # AIS Prediction from Trauma CT Reports
 
-## Overview
+A research project on hierarchical AIS code prediction from trauma CT reports. The final study evaluates a hierarchical AIS codebook-guided multiple-instance learning model (HAC-MIL), with Qwen3-8B and zero-shot GPT and Claude comparators.
 
-This project presents a hierarchical Clinical NLP framework for predicting **Abbreviated Injury Scale (AIS)** codes from trauma CT radiology reports.
+## Study data
 
-The framework predicts AIS codes using CT radiology reports without incorporating additional patient-level clinical metadata such as age, sex, or other demographic variables.
+The final analysis uses 23,827 trauma encounters and 43,818 examination-region instances from four hospitals.
 
-The backbone model is **BioClinical ModernBERT**, an encoder-only Transformer pretrained on biomedical and clinical text. The model is used for multi-label classification at successive levels of the AIS hierarchy.
+| Cohort | Encounters | Examination-region instances |
+| --- | ---: | ---: |
+| Training (GUGC and CHGH) | 12,331 | 20,426 |
+| Internal validation (GUGC and CHGH) | 3,083 | 5,038 |
+| External validation (CNUH) | 7,001 | 13,986 |
+| External validation (CBUH) | 1,412 | 4,368 |
+| Total | 23,827 | 43,818 |
 
-Because AIS codes have a hierarchical structure, prediction is decomposed into multiple stages rather than directly predicting the complete AIS code in a single classification step.
+A case is one encounter. Multiple reports from the same examination region within an encounter are aggregated into one examination-region instance. The final HAC-MIL model encodes examination instances separately and combines evidence across instances for hierarchical, multilabel prediction. D4 and D6 code assignments are evaluated at the encounter level.
 
-The overall prediction pipeline is:
+## Repository status
 
-```text
-Trauma CT Reports
-        │
-        ▼
-Text Preprocessing
-        │
-        ▼
-Uncertainty-aware Input Construction
-        │
-        ▼
-BioClinical ModernBERT
-        │
-        ▼
-D1 Prediction
-        │
-        ▼
-D2 Prediction
-        │
-        ▼
-D3-D4 Prediction
-        │
-        ▼
-D5-D6 Prediction
-        │
-        ▼
-D7 Reconstruction
-        │
-        ▼
-Final AIS Code
-```
+The existing stage-wise D1 training/inference and hierarchical inference scripts are earlier research implementations, **not the final HAC-MIL implementation**. Their original documentation is retained in [docs/legacy_stagewise.md](docs/legacy_stagewise.md). Final study training, inference, comparator, and analysis scripts and checkpoints are not yet included in this repository. The published sample and preparation utility document the examination-level data structure; they do not reproduce the study results.
 
----
+## Sample data
 
-# Dataset
+[Sample_Data.csv](Sample_Data.csv) contains 20 wholly fictional encounters and 37 examination-region instances: 10 single-instance encounters, five two-instance encounters, three three-instance encounters, and two four-instance encounters. No row was sampled from a patient dataset. The examples are for testing input handling only, not for training, clinical use, or estimating performance.
 
-## 1. Development and Internal Validation Dataset
-
-The development and internal validation datasets consist of trauma CT radiology reports collected from three medical institutions.
-
-Multiple CT reports belonging to the same patient visit were grouped into a single **Case ID**, generated from the patient identifier and visit date.
-
-A total of **24,005 cases** were used for model development and internal validation.
-
-| Dataset | Number of Cases |
-| --- | ---: |
-| Development & Internal Validation | 24,005 |
-
-Patient-level data and institution-specific source files are **not included in this repository**.
-
----
-
-## 2. External Validation Dataset
-
-External validation was performed using trauma CT radiology reports collected from an independent medical institution.
-
-A total of **1,460 cases** were used to evaluate the generalization performance of the framework.
-
-| Dataset | Number of Cases |
-| --- | ---: |
-| External Validation | 1,460 |
-
-The external validation data are also not publicly distributed.
-
----
-
-# Method
-
-## 1. Dataset Construction
-
-AIS codes from the trauma registry were matched with CT radiology reports using their corresponding Case IDs.
-
-To improve consistency between radiologic findings and AIS labels, AIS codes were filtered according to the anatomical region represented by each CT examination.
-
-Since the first digit (**D1**) of an AIS code represents the body region, CT examination types were mapped to the corresponding AIS body regions. AIS codes inconsistent with the anatomical region of the examination were excluded during dataset construction.
-
-Conceptually:
-
-```text
-CT Examination
-      │
-      ▼
-Anatomical Region Mapping
-      │
-      ▼
-Compatible AIS D1 Region
-      │
-      ▼
-Region-consistent AIS Labels
-```
-
-This filtering step was performed before model development to reduce mismatches between the radiology report content and the associated AIS labels.
-
----
-
-## 2. Case-level Input Construction
-
-Multiple CT radiology reports belonging to the same Case ID were merged into a single case-level input document.
-
-Minimal text preprocessing was applied, including normalization of whitespace and line breaks.
-
-The resulting case-level report is used as the textual input to the hierarchical AIS classifiers.
-
-The public input format is described in:
-
-```text
-input_schema.json
-```
-
-Each sample contains the following conceptual fields:
-
-```text
-case_id
-prompt
-completion
-```
-
-where:
-
-- `case_id` represents a unique patient visit.
-- `prompt` contains the merged trauma CT radiology report.
-- `completion` contains the corresponding ground-truth AIS code list.
-
-The schema is provided only to document the expected data structure. **No real patient examples are included.**
-
----
-
-## 3. Uncertainty-aware Text Processing
-
-Radiology reports frequently contain uncertain diagnostic expressions such as:
-
-```text
-suspicious for
-suspected
-possible
-possibly
-probable
-R/O
-cannot exclude
-suggestive of
-may represent
-```
-
-For AIS prediction, uncertain traumatic findings may still contain clinically relevant evidence.
-
-The preprocessing module therefore detects predefined uncertainty expressions and marks uncertain findings as candidate-positive evidence while distinguishing them from explicitly negated findings.
-
-For example:
-
-```text
-Suspicious fracture of the left rib.
-```
-
-is transformed conceptually into:
-
-```text
-[UNCERTAIN_POSITIVE] Suspicious fracture of the left rib.
-```
-
-Explicitly negative findings are not marked as positive evidence.
-
-The implementation is provided in:
-
-```text
-ais_text_rules.py
-```
-
-The uncertainty policy is also incorporated into the model input together with the AIS codebook information.
-
----
-
-# Hierarchical AIS Prediction
-
-AIS codes contain increasingly specific information across their digit positions.
-
-The prediction task is therefore decomposed into the following stages:
-
-| Stage | Target |
+| Column | Description |
 | --- | --- |
-| D1 | Body region |
-| D2 | Anatomical structure |
-| D3-D4 | Injury type / anatomical specification |
-| D5-D6 | Injury specification / severity-related code component |
-| D7 | AIS severity score |
+| `case_id` | Synthetic encounter identifier; repeated for its exam instances |
+| `exam_region` | Examination-region identifier |
+| `report_text` | Fictional CT report text |
+| `reference_ais_codes` | Optional JSON array of reference code strings for that instance; blank in the public sample |
 
-The hierarchical prediction flow is:
+Reference labels are intentionally not distributed. A blank label cell means **not provided**, not a confirmed absence of injury. Local, authorized evaluation data may supply a JSON array, with `[]` used only for explicitly empty reference sets. The region is structural grouping information; report text is the model's textual input. Reference labels are never written to the input JSONL.
 
-```text
-D1
- │
- ▼
-D1-D2
- │
- ▼
-D1-D2-D3D4
- │
- ▼
-D1-D2-D3D4-D5D6
- │
- ▼
-6-digit AIS code
- │
- ▼
-D7 reconstruction
- │
- ▼
-7-digit AIS code
-```
+### Test the sample format
 
-Each classifier predicts only labels compatible with the upstream hierarchical prediction and the corresponding AIS codebook.
-
-This constrains the prediction space to hierarchically valid AIS candidates.
-
----
-
-## 4. Stage-wise Classification
-
-Each stage uses **BioClinical ModernBERT** as the text encoder.
-
-For a given hierarchical stage, the input consists conceptually of:
-
-```text
-[AIS CODING POLICY]
-
-[UPSTREAM AIS CONTEXT]
-
-[AVAILABLE AIS CODES]
-
-[REPORT]
-<CT radiology report>
-```
-
-The encoder output is passed to a multi-label classification head.
-
-Sigmoid probabilities are generated independently for candidate labels, allowing multiple injuries to be predicted for a single case.
-
-The general structure is:
-
-```text
-Case-level CT Report
-        +
-AIS Hierarchical Context
-        +
-Candidate Codebook
-        │
-        ▼
-BioClinical ModernBERT
-        │
-        ▼
-Multi-label Classification Head
-        │
-        ▼
-Sigmoid Probabilities
-        │
-        ▼
-Thresholding
-        │
-        ▼
-Predicted AIS Labels
-```
-
----
-
-## 5. Representative D1 Implementation
-
-The repository provides the complete D1 training and inference implementation as a representative example of the stage-wise hierarchical classifiers.
-
-The D1 training implementation is provided in:
-
-```text
-d1_train.py
-```
-
-and includes:
-
-- case-level input construction,
-- uncertainty-aware preprocessing,
-- AIS codebook context,
-- observed training/validation label-space construction,
-- multi-label target encoding,
-- class-weighted binary cross-entropy loss,
-- BioClinical ModernBERT fine-tuning,
-- early stopping,
-- and training quality-control outputs.
-
-The corresponding D1 inference implementation is provided in:
-
-```text
-d1_infer.py
-```
-
-It performs:
-
-```text
-Internal Validation
-        │
-        ▼
-Global Micro-F1 Threshold Calibration
-        │
-        ▼
-Selected Threshold
-       / \
-      /   \
-     ▼     ▼
-Internal   External
- Test      Validation
-```
-
-The classification threshold is selected using the **internal validation dataset only**.
-
-The same validation-selected threshold is subsequently applied to the internal test and external validation datasets without additional threshold optimization.
-
----
-
-## 6. Remaining Hierarchical Stages
-
-The D2, D3-D4, and D5-D6 classifiers follow the same general stage-wise training framework while using different target label spaces and hierarchical conditioning.
-
-Their individual training scripts are not included in this public repository.
-
-Instead, the complete hierarchical inference procedure is provided in:
-
-```text
-hierarchical_infer.py
-```
-
-This script demonstrates how independently trained stage classifiers are connected during hierarchical prediction:
-
-```text
-D1 model
-   │
-   ▼
-Predicted D1
-   │
-   ▼
-D2 model
-   │
-   ▼
-Predicted D1-D2
-   │
-   ▼
-D3-D4 model
-   │
-   ▼
-Predicted D1-D4
-   │
-   ▼
-D5-D6 model
-   │
-   ▼
-Predicted 6-digit AIS code
-```
-
-Predicted upstream digits are used to restrict the candidate label space at subsequent stages.
-
-Therefore, the hierarchical inference procedure reflects the full sequential prediction setting rather than independently evaluating each stage using ground-truth upstream labels.
-
----
-
-## 7. D7 Reconstruction
-
-After prediction of the six-digit AIS code, the final D7 severity digit is reconstructed using the AIS hierarchy mapping.
-
-Conceptually:
-
-```text
-Predicted D1-D6
-      │
-      ▼
-AIS Hierarchy Mapping
-      │
-      ▼
-D7
-      │
-      ▼
-Final D1-D7 Code
-```
-
-A D7 value is assigned only when the corresponding six-digit code has a deterministic mapping in the provided hierarchy.
-
-Missing or ambiguous mappings are tracked separately during evaluation.
-
----
-
-# Evaluation
-
-Performance is evaluated at the **case level** under a multi-label classification setting.
-
-The implementation calculates and exports a broad set of evaluation metrics for detailed analysis. The primary metrics used to evaluate model performance are:
-
-- **Micro Precision**
-- **Micro Recall**
-- **Micro F1-score**
-- **Exact Match**
-- **Sample-level Accuracy**
-- **Inclusive Accuracy**
-
-Additional metrics, including F1.5, F2, specificity, false positive rate, Youden's J, case-level precision/recall/F1, Jaccard similarity, over-prediction rate, and missed-injury rate, are also calculated by the evaluation utilities and are available for supplementary analysis.
-
-### Micro Precision, Recall, and F1-score
-
-Micro-averaged metrics aggregate true positives, false positives, and false negatives across all cases and labels before calculating the corresponding metric.
-
-These metrics are used to evaluate overall multi-label classification performance across the AIS label space.
-
-### Exact Match
-
-A case is counted as an exact match when the complete predicted label set is identical to the ground-truth label set:
-
-```text
-Predicted AIS set = Ground-truth AIS set
-```
-
-### Sample-level Accuracy
-
-A case is counted as sample-level correct when at least one predicted label overlaps with the ground-truth label set:
-
-```text
-Predicted AIS set ∩ Ground-truth AIS set ≠ ∅
-```
-
-### Inclusive Accuracy
-
-A case is counted as inclusive when every ground-truth label is contained in the prediction set:
-
-```text
-Ground-truth AIS set ⊆ Predicted AIS set
-```
-
-This metric allows additional predicted labels while requiring all ground-truth injuries to be recovered.
-
----
-
-# Repository Structure
-
-```text
-AIS-Prediction/
-│
-├── README.md
-├── .gitignore
-├── requirements.txt
-├── input_schema.json
-│
-├── ais_text_rules.py
-├── infer_common.py
-│
-├── d1_train.py
-├── d1_infer.py
-└── hierarchical_infer.py
-```
-
-### File Description
-
-| File | Description |
-| --- | --- |
-| `README.md` | Project overview and methodology |
-| `.gitignore` | Prevents local data, model artifacts, and temporary files from being committed |
-| `requirements.txt` | Python package dependencies |
-| `input_schema.json` | Expected case-level input structure |
-| `ais_text_rules.py` | Uncertainty and negation handling for radiology reports |
-| `infer_common.py` | Shared input construction, model loading, thresholding, metrics, and export utilities |
-| `d1_train.py` | Representative D1 training implementation |
-| `d1_infer.py` | D1 inference, threshold calibration, and evaluation |
-| `hierarchical_infer.py` | Full D1 → D2 → D3-D4 → D5-D6 → D7 inference pipeline |
-
----
-
-# Usage
-
-## 1. Install Dependencies
+Python 3.10+; no additional packages required for the sample preparation utility.
 
 ```bash
-pip install -r requirements.txt
+python prepare_sample.py Sample_Data.csv
 ```
 
----
-
-## 2. Train the Representative D1 Model
-
-The training script expects local paths to the training and validation datasets and the AIS hierarchy mapping.
-
-Example:
+To export one JSONL record per encounter, containing its examination instances:
 
 ```bash
-python d1_train.py \
-    --train-file /path/to/train.jsonl \
-    --val-file /path/to/val.jsonl \
-    --lvl-map-12 /path/to/lvl_map_12.txt \
-    --output-dir /path/to/output
+python prepare_sample.py Sample_Data.csv --output sample_inputs.jsonl
 ```
 
-The actual datasets and AIS mapping files are not included in this repository.
-
----
-
-## 3. D1 Inference and Evaluation
-
-Example:
+To export reference labels for a locally authorized dataset, separately from inputs:
 
 ```bash
-python d1_infer.py \
-    --model-dir /path/to/output/d1_model \
-    --label-map-dir /path/to/output/label_maps \
-    --lvl-map-12 /path/to/lvl_map_12.txt \
-    --internal-val /path/to/internal_val.jsonl \
-    --internal-test /path/to/internal_test.jsonl \
-    --external-val /path/to/external_val.jsonl \
-    --output-dir /path/to/evaluation/d1
+python prepare_sample.py /path/to/local_data.csv --output inputs.jsonl --references-output references.jsonl
 ```
 
-The global classification threshold is calibrated on the internal validation dataset and reused for internal test and external validation.
+The last command requires explicitly populated reference cells for every row. It fails rather than treating missing labels as negative findings. The exported format is a documented interchange format, not a direct invocation of the legacy training scripts or a substitute for the final HAC-MIL loader.
 
----
+## Data and code availability
 
-## 4. Full Hierarchical Inference
+Original CT report text, patient identifiers, admission dates, registry reference codes, and patient-level research datasets are not distributed in this repository. Access to these materials is subject to the data providers' applicable approvals and conditions; the exact external access process has not yet been confirmed.
 
-The hierarchical inference script requires trained D1, D2, D3-D4, and D5-D6 models together with their label mappings, hierarchy mappings, and validation-selected thresholds.
+The AIS codebook, descriptions, coding guidance and restricted mapping assets are not included. Users must obtain appropriate authorization for any restricted materials they use. The repository's MIT license covers the original software released here, not third-party AIS materials, patient records, or unreleased model checkpoints.
 
-Conceptually:
+The sample preparation utility and earlier implementations are available in this repository. Final study code and model checkpoint availability will be documented once the release contents have been verified.
 
-```bash
-python hierarchical_infer.py \
-    --internal-val /path/to/internal_val.jsonl \
-    --internal-test /path/to/internal_test.jsonl \
-    --external-val /path/to/external_val.jsonl \
-    --d1-model-dir /path/to/d1_model \
-    --d2-model-dir /path/to/d2_model \
-    --d34-model-dir /path/to/d34_model \
-    --d56-model-dir /path/to/d56_model \
-    --label-map-dir /path/to/label_maps \
-    --lvl-map-12 /path/to/lvl_map_12.txt \
-    --lvl-map-34 /path/to/lvl_map_34.txt \
-    --lvl-map-56 /path/to/lvl_map_56.txt \
-    --d1-threshold <threshold> \
-    --d2-threshold <threshold> \
-    --d34-threshold <threshold> \
-    --d56-threshold <threshold> \
-    --output-dir /path/to/evaluation/hierarchical
-```
+## Intended use
 
-The example paths are placeholders only.
-
----
-
-# Data Availability and Privacy
-
-This repository **does not contain patient data**.
-
-The following materials are not publicly distributed:
-
-- original CT radiology reports,
-- patient or visit identifiers,
-- AIS annotations linked to individual cases,
-- institution-specific source datasets,
-- internal train/validation/test files,
-- external validation data,
-- trained model checkpoints,
-- experiment outputs containing case-level clinical information.
-
-These materials are excluded because of institutional data-security, privacy, and research-governance requirements.
-
-The repository contains only source code and documentation required to describe the modeling framework.
-
-Users who wish to run the code must prepare their own appropriately authorized dataset following the structure documented in `input_schema.json`.
-
----
-
-# Reproducibility
-
-Because the clinical datasets and AIS hierarchy resources used in the study cannot be publicly distributed, the repository is intended to provide **methodological and implementation transparency rather than a fully self-contained reproduction dataset**.
-
-The D1 classifier is provided as the representative stage-wise implementation, while `hierarchical_infer.py` demonstrates the complete sequential inference architecture.
-
-No patient information is required or included in the repository itself.
+Research and reproducibility support only. Not a clinical coding or treatment tool.
