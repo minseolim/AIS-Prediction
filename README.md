@@ -29,8 +29,6 @@ The sample preparation utility requires only Python. Model-specific dependencies
 | [Evaluation](Evaluation/) | Pooled external evaluation |
 | [Study code usage](docs/study_code_usage.md) | Setup and execution instructions |
 
-Earlier stage-wise scripts are documented [here](docs/legacy_stagewise.md).
-
 ## Getting Started
 
 ```bash

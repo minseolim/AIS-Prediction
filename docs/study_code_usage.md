@@ -68,6 +68,6 @@ python Comparators/API/claude_ais.py --help
 
 ## Release scope
 
-Included: HAC-MIL and Qwen model/training/inference, GPT/Claude API scripts, and pooled external evaluation utilities. Earlier stage-wise code remains in the repository. The complete preprocessing, encoder/ablation, bootstrap and evidence-review scripts and trained weights are not yet released. Some saved model checkpoints and query caches embed codebook descriptions; do not publish them without checking their contents and release permissions.
+Included: HAC-MIL and Qwen model/training/inference, GPT/Claude API scripts, and pooled external evaluation utilities. The complete preprocessing, encoder/ablation, bootstrap and evidence-review scripts and trained weights are not yet released. Some saved model checkpoints and query caches embed codebook descriptions; do not publish them without checking their contents and release permissions.
 
 Validation of this release covered Python syntax, static local-import checks and the synthetic sample workflow. Run `python -m unittest discover -s tests -v` from the repository root to check sample validation and export without model weights, a GPU or API access. Full GPU training, inference and API calls were not rerun.
