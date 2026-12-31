@@ -1,3 +1,10 @@
+"""Claude zero-shot AIS coding in direct or hierarchy-guided mode.
+
+Shares codebook loading and output validation with the GPT API scripts.
+For the reported medium-effort configuration, explicitly pass --effort medium;
+the original CLI default is retained. Use --action dry-run before paid calls.
+The fcntl run lock requires a Unix-like execution environment.
+"""
 import argparse, copy, hashlib, json, os, time, uuid, fcntl
 from pathlib import Path
 import pandas as pd
