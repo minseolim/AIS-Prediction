@@ -1,5 +1,7 @@
 # AIS Prediction from Trauma CT Reports
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25823285.svg)](https://doi.org/10.5281/zenodo.25823285)
+
 ## Overview
 
 This project develops a hierarchical AIS codebook-guided multiple-instance learning model (HAC-MIL) for predicting Abbreviated Injury Scale (AIS) codes from trauma CT radiology reports. The model integrates findings across examination regions and predicts injury codes at the encounter level.
