@@ -1,4 +1,6 @@
-# AIS Prediction from Trauma CT Reports
+# AIS Prediction from Trauma CT Reports — earlier stage-wise implementation
+
+> Historical development documentation, retained for reference. Dataset counts, architecture and settings below describe the earlier stage-wise workflow, not the final HAC-MIL study. See [Study code usage](study_code_usage.md) for the released final-study implementation.
 
 ## Overview
 
