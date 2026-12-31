@@ -1,0 +1,8 @@
+anthropic==2.20.0
+openai==3.68.0
+transformers==5.27.1
+tokenizers==0.23.3
+numpy==2.4.6
+pandas==3.1.2
+python-dotenv==1.2.4
+openpyxl

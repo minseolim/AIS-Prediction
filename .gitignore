@@ -39,3 +39,14 @@ train_qc/
 .ipynb_checkpoints/
 .vscode/
 .idea/
+
+# Restricted local assets and inference artifacts
+private/
+cache/
+*.npz
+*.pkl
+*.bin
+*.zip
+*.env
+.env.*
+codebook_tree.json

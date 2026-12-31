@@ -15,7 +15,7 @@ This project develops a hierarchical AIS codebook-guided multiple-instance learn
 - Python 3.10+
 - PyTorch and Hugging Face Transformers
 
-The sample preparation utility requires only Python. Dependencies for the earlier implementation are listed in `requirements.txt`.
+The sample preparation utility requires only Python. Model-specific dependencies and execution instructions are provided in [Study code usage](docs/study_code_usage.md).
 
 ## File Structure
 
@@ -24,9 +24,12 @@ The sample preparation utility requires only Python. Dependencies for the earlie
 | [Sample_Data.csv](Sample_Data.csv) | Synthetic CT reports for 20 encounters |
 | [prepare_sample.py](prepare_sample.py) | Sample data validation and encounter grouping |
 | [sample_input_schema.json](sample_input_schema.json) | Sample input format |
-| [docs/legacy_stagewise.md](docs/legacy_stagewise.md) | Earlier stage-wise implementation and usage |
+| [HAC-MIL](HAC-MIL/) | Model, training, inference and threshold evaluation |
+| [Comparators](Comparators/) | Qwen3-8B and GPT/Claude API implementations |
+| [Evaluation](Evaluation/) | Pooled external evaluation |
+| [Study code usage](docs/study_code_usage.md) | Setup and execution instructions |
 
-The earlier stage-wise scripts are retained; the final HAC-MIL implementation and study evaluation scripts are being prepared for release.
+Earlier stage-wise scripts are documented [here](docs/legacy_stagewise.md).
 
 ## Getting Started
 

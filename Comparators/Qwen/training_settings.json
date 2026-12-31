@@ -1,0 +1,23 @@
+{
+  "mode": "hier",
+  "model": "Qwen/Qwen3-8B",
+  "knowledge_text_column": "knowledge_text_pdf_augmented",
+  "code_max_tokens": 256,
+  "max_tokens": 4096,
+  "batch_size": 12,
+  "eval_batch_size": 4,
+  "grad_accum": 1,
+  "node_chunk": 128,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "epochs": 30,
+  "patience": 5,
+  "lr": 1e-05,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.05,
+  "seed": 42,
+  "train_limit": 0,
+  "val_limit": 0,
+  "log_every": 50,
+  "no_gradient_checkpointing": false
+}

@@ -1,0 +1,7 @@
+transformers==4.57.6
+tokenizers==0.22.2
+peft==0.21.2
+accelerate==1.6.0
+numpy==1.26.4
+pandas==2.3.3
+openpyxl
