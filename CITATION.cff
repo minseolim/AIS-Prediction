@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "AIS Prediction from Trauma CT Reports"
+authors:
+  - family-names: Lim
+    given-names: Minseo
+repository-code: "https://github.com/minseolim/AIS-Prediction"
+license: MIT
