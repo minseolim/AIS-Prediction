@@ -37,9 +37,10 @@ Earlier stage-wise scripts are documented [here](docs/legacy_stagewise.md).
 git clone https://github.com/minseolim/AIS-Prediction.git
 cd AIS-Prediction
 python prepare_sample.py Sample_Data.csv --output sample_inputs.jsonl
+python -m unittest discover -s tests -v
 ```
 
-The sample contains fictional reports only, with no patient information or reference AIS codes. It demonstrates input formatting, not model performance.
+The sample contains fictional reports only, with no patient information or reference AIS codes. It demonstrates input formatting, not model performance. The exported sample format is separate from the original labeled training CSV format.
 
 ## Data & Code Availability
 
